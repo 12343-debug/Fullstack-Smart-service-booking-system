@@ -4,6 +4,7 @@ const express = require("express");
 const cors = require("cors");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 
 const connectDB = require("./db");
 const User = require("./models/User");
@@ -60,6 +61,12 @@ app.use(async (req, res, next) => {
   } catch (_error) {
     res.status(500).json({ message: "Database connection failed" });
   }
+});
+
+// Daily Vercel cron hits this so the free Atlas cluster never goes idle long enough to pause
+app.get("/health", async (_req, res) => {
+  await mongoose.connection.db.admin().command({ ping: 1 });
+  res.json({ ok: true, db: "connected" });
 });
 
 const canModifyBooking = (booking, req) => {

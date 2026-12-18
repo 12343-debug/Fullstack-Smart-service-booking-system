@@ -18,6 +18,7 @@ import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import HomeWorkOutlinedIcon from "@mui/icons-material/HomeWorkOutlined";
 import HandymanOutlinedIcon from "@mui/icons-material/HandymanOutlined";
+import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import EventAvailableOutlinedIcon from "@mui/icons-material/EventAvailableOutlined";
 import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
@@ -37,6 +38,7 @@ const NavBar = () => {
     ? [
         { label: "Home", to: "/home", icon: <HomeWorkOutlinedIcon fontSize="small" /> },
         { label: "Services", to: "/services", icon: <HandymanOutlinedIcon fontSize="small" /> },
+        { label: "Favorites", to: "/favorites", icon: <FavoriteBorderIcon fontSize="small" /> },
         { label: "Bookings", to: "/bookings", icon: <EventAvailableOutlinedIcon fontSize="small" /> },
         {
           label: isAdmin ? "Dashboard" : "Admin",

@@ -7,9 +7,11 @@
   Divider,
   FormControlLabel,
   Grid,
+  IconButton,
   MenuItem,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
@@ -19,7 +21,10 @@ import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import PhoneOutlinedIcon from "@mui/icons-material/PhoneOutlined";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
+import FavoriteIcon from "@mui/icons-material/Favorite";
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
+import toast from "react-hot-toast";
+import { addFavorite, getFavoriteIds } from "../utils/favorites";
 import { getServices } from "../services/servicesApi";
 import { useEffect, useMemo, useState } from "react";
 import { createBooking } from "../services/bookingsApi";
@@ -53,6 +58,16 @@ const Services = () => {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("featured");
   const [onlyPriced, setOnlyPriced] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState(() => getFavoriteIds());
+
+  const handleFavoriteClick = (service) => {
+    const alreadySaved = favoriteIds.includes(service._id);
+    if (!alreadySaved) {
+      setFavoriteIds(addFavorite(service._id));
+      toast.success(`Added ${service.title} to Favorites`);
+    }
+    navigate("/favorites");
+  };
   const [selectedTypes, setSelectedTypes] = useState([]);
 
   const loadSlots = async (bookingDate = selectedDate) => {
@@ -487,21 +502,35 @@ const Services = () => {
                             {service.icon || "S"}
                           </Box>
                         )}
-                        <Box
-                          sx={{
-                            position: "absolute",
-                            top: 8,
-                            right: 8,
-                            width: 32,
-                            height: 32,
-                            borderRadius: "50%",
-                            bgcolor: "#fff",
-                            display: "grid",
-                            placeItems: "center",
-                          }}
+                        <Tooltip
+                          title={
+                            favoriteIds.includes(service._id)
+                              ? "View in Favorites"
+                              : "Save to Favorites"
+                          }
                         >
-                          <FavoriteBorderIcon sx={{ fontSize: 18, color: "#595959" }} />
-                        </Box>
+                          <IconButton
+                            size="small"
+                            aria-label={`Favorite ${service.title}`}
+                            onClick={() => handleFavoriteClick(service)}
+                            sx={{
+                              position: "absolute",
+                              top: 8,
+                              right: 8,
+                              width: 34,
+                              height: 34,
+                              bgcolor: "#fff",
+                              boxShadow: "0 2px 6px rgba(0,0,0,0.14)",
+                              "&:hover": { bgcolor: "#fff1f2" },
+                            }}
+                          >
+                            {favoriteIds.includes(service._id) ? (
+                              <FavoriteIcon sx={{ fontSize: 18, color: "#e11d48" }} />
+                            ) : (
+                              <FavoriteBorderIcon sx={{ fontSize: 18, color: "#595959" }} />
+                            )}
+                          </IconButton>
+                        </Tooltip>
                       </Box>
 
                       <Box sx={{ py: 0.5, minWidth: 0 }}>

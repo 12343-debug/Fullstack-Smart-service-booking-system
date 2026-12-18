@@ -10,6 +10,7 @@ import { useAuth } from "./context/AuthContext.jsx";
 
 const Home = lazy(() => import("./Pages/Home.jsx"));
 const Services = lazy(() => import("./Pages/Services.jsx"));
+const Favorites = lazy(() => import("./Pages/Favorites.jsx"));
 const Bookings = lazy(() => import("./Pages/Bookings.jsx"));
 const Register = lazy(() => import("./Pages/Register.jsx"));
 const Login = lazy(() => import("./Pages/Login.jsx"));
@@ -87,6 +88,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Services />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/favorites"
+              element={
+                <ProtectedRoute>
+                  <Favorites />
                 </ProtectedRoute>
               }
             />

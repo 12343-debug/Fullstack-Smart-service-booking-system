@@ -3,6 +3,7 @@ import "./App.css";
 import { Box, CircularProgress } from "@mui/material";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import NavBar from "./components/NavBar.jsx";
+import ChristmasTheme from "./components/ChristmasTheme.jsx";
 // Landing page is loaded eagerly so the first screen doesn't wait on an extra chunk download
 import Home from "./Pages/Home.jsx";
 import SiteFooter from "./components/SiteFooter.jsx";
@@ -49,6 +50,7 @@ function App() {
 
   return (
     <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <ChristmasTheme />
       <NavBar />
 
       <Box sx={{ flex: 1 }}>

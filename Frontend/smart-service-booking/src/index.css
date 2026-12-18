@@ -118,3 +118,22 @@ img {
     transform: translateY(0);
   }
 }
+
+@keyframes christmasSnowfall {
+  0% {
+    transform: translate3d(0, -10px, 0);
+  }
+  50% {
+    transform: translate3d(20px, 52vh, 0);
+  }
+  100% {
+    transform: translate3d(-12px, 105vh, 0);
+  }
+}
+
+.christmas-snowflake {
+  will-change: transform;
+  animation-name: christmasSnowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}

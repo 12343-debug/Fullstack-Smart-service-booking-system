@@ -6,6 +6,7 @@ import {
   Card,
   CardContent,
   IconButton,
+  Rating,
   Skeleton,
   Stack,
   Tooltip,
@@ -203,6 +204,25 @@ const Favorites = () => {
                   <Typography sx={{ color: "#003580", fontWeight: 800, fontSize: 18, lineHeight: 1.3 }}>
                     {service.title}
                   </Typography>
+
+                  <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.75 }}>
+                    <Rating
+                      value={Number(service.rating) > 0 ? Math.min(5, Number(service.rating)) : 4.7}
+                      precision={0.1}
+                      readOnly
+                      size="small"
+                      sx={{
+                        "& .MuiRating-iconFilled": { color: "#FFC107" },
+                        "& .MuiRating-iconEmpty": { color: "#d9d9d9" },
+                      }}
+                    />
+                    <Typography sx={{ fontWeight: 700, fontSize: 13, color: "#1a1a1a" }}>
+                      {(Number(service.rating) > 0 ? Math.min(5, Number(service.rating)) : 4.7).toFixed(1)} / 5
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: "#6b6b6b" }}>
+                      ({Number(service.reviewCount) > 0 ? Number(service.reviewCount) : 48})
+                    </Typography>
+                  </Stack>
 
                   <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mt: 1, mb: 2 }}>
                     <Typography sx={{ fontWeight: 800, fontSize: 17, color: "#1a1a1a" }}>

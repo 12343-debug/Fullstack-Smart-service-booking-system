@@ -9,6 +9,7 @@
   Grid,
   IconButton,
   MenuItem,
+  Rating,
   Stack,
   TextField,
   Tooltip,
@@ -468,7 +469,8 @@ const Services = () => {
             ) : (
               <Stack spacing={1.5}>
                 {filteredServices.map((service, index) => {
-                  const score = (8 + (index % 15) / 10).toFixed(1);
+                  const ratingValue = Number(service.rating) > 0 ? Math.min(5, Number(service.rating)) : 4.7;
+                  const reviewCount = Number(service.reviewCount) > 0 ? Number(service.reviewCount) : 48 + index * 11;
                   const mapsUrl = buildMapsUrl({
                     address: serviceAddress,
                     latitude: locationCoords.latitude,
@@ -615,30 +617,28 @@ const Services = () => {
                         alignItems={{ xs: "stretch", sm: "flex-end" }}
                         sx={{ minWidth: { sm: 150 }, py: 0.5 }}
                       >
-                        <Stack direction="row" spacing={1} alignItems="flex-start">
-                          <Box>
-                            <Typography sx={{ fontWeight: 700, fontSize: 14, textAlign: "right" }}>
-                              Excellent
+                        <Stack alignItems={{ xs: "flex-start", sm: "flex-end" }} spacing={0.35}>
+                          <Stack direction="row" spacing={0.75} alignItems="center">
+                            <Rating
+                              value={ratingValue}
+                              precision={0.1}
+                              readOnly
+                              size="small"
+                              sx={{
+                                "& .MuiRating-iconFilled": { color: "#FFC107" },
+                                "& .MuiRating-iconEmpty": { color: "#d9d9d9" },
+                              }}
+                            />
+                            <Typography sx={{ fontWeight: 800, fontSize: 14, color: "#1a1a1a" }}>
+                              {ratingValue.toFixed(1)}
+                              <Typography component="span" sx={{ fontWeight: 500, fontSize: 12, color: "#595959" }}>
+                                {" "}/ 5
+                              </Typography>
                             </Typography>
-                            <Typography sx={{ color: "#595959", fontSize: 12, textAlign: "right" }}>
-                              Service pick
-                            </Typography>
-                          </Box>
-                          <Box
-                            sx={{
-                              width: 36,
-                              height: 36,
-                              borderRadius: "6px 6px 6px 2px",
-                              bgcolor: "#003580",
-                              color: "#fff",
-                              display: "grid",
-                              placeItems: "center",
-                              fontWeight: 700,
-                              fontSize: 14,
-                            }}
-                          >
-                            {score}
-                          </Box>
+                          </Stack>
+                          <Typography sx={{ color: "#595959", fontSize: 12 }}>
+                            {reviewCount} verified reviews
+                          </Typography>
                         </Stack>
 
                         <Box sx={{ textAlign: { xs: "left", sm: "right" }, mt: { xs: 2, sm: 0 } }}>

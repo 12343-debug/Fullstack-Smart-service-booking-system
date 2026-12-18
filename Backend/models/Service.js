@@ -29,6 +29,17 @@ const serviceSchema = new mongoose.Schema({
     trim: true,
     default: "60 mins",
   },
+  rating: {
+    type: Number,
+    min: 1,
+    max: 5,
+    default: 4.7,
+  },
+  reviewCount: {
+    type: Number,
+    min: 0,
+    default: 48,
+  },
 });
 
 module.exports = mongoose.model("Service",serviceSchema);

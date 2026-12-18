@@ -24,7 +24,7 @@ import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import FavoriteIcon from "@mui/icons-material/Favorite";
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import toast from "react-hot-toast";
-import { addFavorite, getFavoriteIds } from "../utils/favorites";
+import { addFavorite, getFavoriteIds, removeFavorite } from "../utils/favorites";
 import { getServices } from "../services/servicesApi";
 import { useEffect, useMemo, useState } from "react";
 import { createBooking } from "../services/bookingsApi";
@@ -60,13 +60,41 @@ const Services = () => {
   const [onlyPriced, setOnlyPriced] = useState(false);
   const [favoriteIds, setFavoriteIds] = useState(() => getFavoriteIds());
 
+  // Heart toggles the favorite in place so you can keep browsing; the toast offers a shortcut to the Favorites page
   const handleFavoriteClick = (service) => {
-    const alreadySaved = favoriteIds.includes(service._id);
-    if (!alreadySaved) {
-      setFavoriteIds(addFavorite(service._id));
-      toast.success(`Added ${service.title} to Favorites`);
+    if (favoriteIds.includes(service._id)) {
+      setFavoriteIds(removeFavorite(service._id));
+      toast(`Removed ${service.title} from Favorites`);
+      return;
     }
-    navigate("/favorites");
+
+    setFavoriteIds(addFavorite(service._id));
+    toast.success(
+      (t) => (
+        <span>
+          Saved {service.title}.{" "}
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(t.id);
+              navigate("/favorites");
+            }}
+            style={{
+              marginLeft: 6,
+              border: 0,
+              background: "none",
+              color: "#006ce4",
+              fontWeight: 700,
+              cursor: "pointer",
+              textDecoration: "underline",
+            }}
+          >
+            View favorites
+          </button>
+        </span>
+      ),
+      { duration: 4500 },
+    );
   };
   const [selectedTypes, setSelectedTypes] = useState([]);
 
@@ -505,7 +533,7 @@ const Services = () => {
                         <Tooltip
                           title={
                             favoriteIds.includes(service._id)
-                              ? "View in Favorites"
+                              ? "Remove from Favorites"
                               : "Save to Favorites"
                           }
                         >

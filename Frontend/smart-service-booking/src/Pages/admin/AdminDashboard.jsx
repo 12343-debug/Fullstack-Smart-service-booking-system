@@ -485,7 +485,7 @@ const AdminDashboard = () => {
           sx={{ marginTop: "6px", justifyContent: "center" }}
         >
           {bookings.map((b) => (
-            <Grid item xs={12} sm={6} lg={4} key={b._id}>
+            <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={b._id}>
               <Card
                 sx={{
                   height: "100%",

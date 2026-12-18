@@ -53,7 +53,7 @@ const AddService = () => {
           sx={{ mt: 3 }}
         />
         <Grid container spacing={3} alignItems="stretch">
-          <Grid item xs={12} lg={7}>
+          <Grid size={{ xs: 12, lg: 7 }}>
             <Card
               sx={{
                 borderRadius: 4,
@@ -72,7 +72,7 @@ const AddService = () => {
                 </Typography>
 
                 <Grid container spacing={2}>
-                  <Grid item xs={12} md={8}>
+                  <Grid size={{ xs: 12, md: 8 }}>
                     <TextField
                       label="Service Title"
                       fullWidth
@@ -80,7 +80,7 @@ const AddService = () => {
                       onChange={(e) => setTitle(e.target.value)}
                     />
                   </Grid>
-                  <Grid item xs={12} md={4}>
+                  <Grid size={{ xs: 12, md: 4 }}>
                     <TextField
                       label="Icon"
                       fullWidth
@@ -88,7 +88,7 @@ const AddService = () => {
                       onChange={(e) => setIcon(e.target.value)}
                     />
                   </Grid>
-                  <Grid item xs={12}>
+                  <Grid size={12}>
                     <TextField
                       label="Image URL"
                       fullWidth
@@ -96,7 +96,7 @@ const AddService = () => {
                       onChange={(e) => setImage(e.target.value)}
                     />
                   </Grid>
-                  <Grid item xs={12} md={6}>
+                  <Grid size={{ xs: 12, md: 6 }}>
                     <TextField
                       label="Price"
                       type="number"
@@ -105,7 +105,7 @@ const AddService = () => {
                       onChange={(e) => setPrice(e.target.value)}
                     />
                   </Grid>
-                  <Grid item xs={12} md={6}>
+                  <Grid size={{ xs: 12, md: 6 }}>
                     <TextField
                       label="Estimated Duration"
                       fullWidth
@@ -134,7 +134,7 @@ const AddService = () => {
               </CardContent>
             </Card>
           </Grid>
-          <Grid item xs={12} lg={5}>
+          <Grid size={{ xs: 12, lg: 5 }}>
             <Card
               sx={{
                 height: "100%",

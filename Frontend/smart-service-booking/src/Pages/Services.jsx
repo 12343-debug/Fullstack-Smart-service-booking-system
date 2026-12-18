@@ -188,7 +188,7 @@ const Services = () => {
           }}
         >
           <Grid container spacing={0.75} alignItems="stretch">
-            <Grid item xs={12} md={3}>
+            <Grid size={{ xs: 12, md: 3 }}>
               <TextField
                 fullWidth
                 size="small"
@@ -204,7 +204,7 @@ const Services = () => {
                 sx={{ bgcolor: "#fff", borderRadius: 1, "& fieldset": { border: 0 } }}
               />
             </Grid>
-            <Grid item xs={12} sm={6} md={2}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <TextField
                 fullWidth
                 size="small"
@@ -221,7 +221,7 @@ const Services = () => {
                 sx={{ bgcolor: "#fff", borderRadius: 1, "& fieldset": { border: 0 } }}
               />
             </Grid>
-            <Grid item xs={12} sm={6} md={2}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <TextField
                 select
                 fullWidth
@@ -241,7 +241,7 @@ const Services = () => {
                 ))}
               </TextField>
             </Grid>
-            <Grid item xs={12} sm={6} md={2}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <TextField
                 fullWidth
                 size="small"
@@ -254,7 +254,7 @@ const Services = () => {
                 sx={{ bgcolor: "#fff", borderRadius: 1, "& fieldset": { border: 0 } }}
               />
             </Grid>
-            <Grid item xs={12} sm={6} md={2}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <TextField
                 fullWidth
                 size="small"
@@ -270,7 +270,7 @@ const Services = () => {
                 sx={{ bgcolor: "#fff", borderRadius: 1, "& fieldset": { border: 0 } }}
               />
             </Grid>
-            <Grid item xs={12} md={1}>
+            <Grid size={{ xs: 12, md: 1 }}>
               <Button
                 fullWidth
                 variant="contained"
@@ -298,7 +298,7 @@ const Services = () => {
         ) : null}
 
         <Grid container spacing={2}>
-          <Grid item xs={12} md={3}>
+          <Grid size={{ xs: 12, md: 3 }}>
             <Box
               sx={{
                 border: "1px solid #e7e7e7",
@@ -388,7 +388,7 @@ const Services = () => {
             </Box>
           </Grid>
 
-          <Grid item xs={12} md={9}>
+          <Grid size={{ xs: 12, md: 9 }}>
             <Stack
               direction={{ xs: "column", sm: "row" }}
               justifyContent="space-between"

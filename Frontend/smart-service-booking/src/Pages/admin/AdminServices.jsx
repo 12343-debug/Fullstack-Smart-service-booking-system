@@ -90,13 +90,13 @@ const AdminServices = () => {
 
         <Grid container spacing={2.5}>
           {loading ? (
-            <Grid item xs={12}>
+            <Grid size={12}>
               <Box sx={{ py: 8, display: "grid", placeItems: "center" }}>
                 <CircularProgress color="primary" />
               </Box>
             </Grid>
           ) : services.length === 0 ? (
-            <Grid item xs={12}>
+            <Grid size={12}>
               <Box
                 sx={{
                   p: 4,
@@ -113,7 +113,7 @@ const AdminServices = () => {
             </Grid>
           ) : (
             services.map((service) => (
-              <Grid item xs={12} sm={6} md={4} key={service._id}>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }} key={service._id}>
                 <Card
                   elevation={0}
                   sx={{

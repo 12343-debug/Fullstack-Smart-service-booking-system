@@ -1,18 +1,42 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Box,
   Button,
   Card,
-  CardContent,
+  Chip,
+  Collapse,
   Dialog,
   DialogActions,
   DialogContent,
+  DialogContentText,
   DialogTitle,
-  Grid,
+  Divider,
+  IconButton,
+  InputAdornment,
   MenuItem,
+  Pagination,
+  Skeleton,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
+import SearchIcon from "@mui/icons-material/Search";
+import RefreshIcon from "@mui/icons-material/Refresh";
+import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
+import PhoneOutlinedIcon from "@mui/icons-material/PhoneOutlined";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import ScheduleIcon from "@mui/icons-material/Schedule";
+import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
+import NotesOutlinedIcon from "@mui/icons-material/NotesOutlined";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import EventRepeatIcon from "@mui/icons-material/EventRepeat";
+import CloseIcon from "@mui/icons-material/Close";
+import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import CheckIcon from "@mui/icons-material/Check";
+import EventBusyOutlinedIcon from "@mui/icons-material/EventBusyOutlined";
+import toast from "react-hot-toast";
 
 import {
   getBookings,
@@ -20,32 +44,189 @@ import {
   cancelBooking,
   rescheduleBooking,
 } from "../services/bookingsApi";
-import DeleteIcon from "@mui/icons-material/Delete";
-import toast from "react-hot-toast";
-import { Skeleton } from "@mui/material";
 import AnimatedPage from "../components/AnimatedPage";
 import PageWrapper from "../components/PageWrapper";
 import BackButton from "../components/BackButton";
-import MapPreviewCard from "../components/MapPreviewCard";
 import DirectionsButton from "../components/DirectionsButton";
-import api from "../services/api";
-import { buildMapsUrl, formatCoordinates } from "../utils/location";
 import PageHero from "../components/PageHero";
+import api from "../services/api";
+import { buildEmbeddedMapsUrl, buildMapsUrl, formatCoordinates } from "../utils/location";
+
+const STATUS_OPTIONS = ["pending", "confirmed", "in_progress", "completed", "cancelled"];
+const STATUS_FLOW = ["pending", "confirmed", "in_progress", "completed"];
+const ITEMS_PER_PAGE = 6;
+
+const STATUS_STYLES = {
+  pending: { color: "#8a5a00", bg: "#fff4d6", border: "#f5d48a" },
+  confirmed: { color: "#0b4fa8", bg: "#e7f0ff", border: "#b8d1fb" },
+  in_progress: { color: "#5b3cc4", bg: "#efeaff", border: "#cfc2fb" },
+  completed: { color: "#0f7a3d", bg: "#e5f6ec", border: "#b3e2c5" },
+  cancelled: { color: "#b42318", bg: "#fdecea", border: "#f5c2bd" },
+};
+
+const SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "nameASC", label: "Name A–Z" },
+  { value: "nameDSC", label: "Name Z–A" },
+];
+
+const getStatus = (status) => (status || "pending").toLowerCase();
+const formatStatusLabel = (status) =>
+  (status || "pending").replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+
+const formatDate = (value) =>
+  value
+    ? new Date(`${value}T00:00:00`).toLocaleDateString(undefined, {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "Not set";
+
+const StatusChip = ({ status }) => {
+  const style = STATUS_STYLES[status] || STATUS_STYLES.pending;
+  return (
+    <Chip
+      size="small"
+      label={formatStatusLabel(status)}
+      sx={{
+        fontWeight: 700,
+        fontSize: 12,
+        color: style.color,
+        backgroundColor: style.bg,
+        border: `1px solid ${style.border}`,
+      }}
+    />
+  );
+};
+
+const DetailRow = ({ icon, label, value }) => (
+  <Box sx={{ display: "flex", gap: 1.25, alignItems: "flex-start", minWidth: 0 }}>
+    <Box
+      sx={{
+        width: 32,
+        height: 32,
+        flexShrink: 0,
+        borderRadius: 1.5,
+        display: "grid",
+        placeItems: "center",
+        backgroundColor: "#f0f6ff",
+        color: "#006ce4",
+      }}
+    >
+      <Box component={icon} sx={{ fontSize: 18 }} />
+    </Box>
+    <Box sx={{ minWidth: 0 }}>
+      <Typography sx={{ fontSize: 12, color: "#6b6b6b", fontWeight: 600, lineHeight: 1.3 }}>
+        {label}
+      </Typography>
+      <Typography
+        sx={{ fontSize: 14.5, color: "#1a1a1a", fontWeight: 600, wordBreak: "break-word" }}
+      >
+        {value}
+      </Typography>
+    </Box>
+  </Box>
+);
+
+const StatusTracker = ({ status }) => {
+  if (status === "cancelled") {
+    return (
+      <Box
+        sx={{
+          px: 1.5,
+          py: 1,
+          borderRadius: 2,
+          backgroundColor: STATUS_STYLES.cancelled.bg,
+          color: STATUS_STYLES.cancelled.color,
+          fontSize: 13,
+          fontWeight: 700,
+        }}
+      >
+        This booking was cancelled
+      </Box>
+    );
+  }
+
+  const currentIndex = STATUS_FLOW.indexOf(status);
+
+  return (
+    <Box sx={{ display: "grid", gridTemplateColumns: `repeat(${STATUS_FLOW.length}, 1fr)` }}>
+      {STATUS_FLOW.map((step, index) => {
+        const done = index <= currentIndex;
+        const isLast = index === STATUS_FLOW.length - 1;
+        return (
+          <Box
+            key={step}
+            sx={{
+              position: "relative",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              ...(!isLast && {
+                "&::after": {
+                  content: '""',
+                  position: "absolute",
+                  top: 11,
+                  left: "calc(50% + 16px)",
+                  width: "calc(100% - 32px)",
+                  height: 2,
+                  backgroundColor: index < currentIndex ? "#006ce4" : "#e0e0e0",
+                },
+              }),
+            }}
+          >
+            <Box
+              sx={{
+                width: 24,
+                height: 24,
+                borderRadius: "50%",
+                display: "grid",
+                placeItems: "center",
+                fontSize: 12,
+                fontWeight: 700,
+                color: done ? "#fff" : "#8a8a8a",
+                backgroundColor: done ? "#006ce4" : "#fff",
+                border: `2px solid ${done ? "#006ce4" : "#d4d4d4"}`,
+              }}
+            >
+              {done ? <CheckIcon sx={{ fontSize: 14 }} /> : index + 1}
+            </Box>
+            <Typography
+              sx={{
+                mt: 0.5,
+                fontSize: 11.5,
+                fontWeight: done ? 700 : 500,
+                color: done ? "#003580" : "#8a8a8a",
+                textAlign: "center",
+                lineHeight: 1.2,
+              }}
+            >
+              {formatStatusLabel(step)}
+            </Typography>
+          </Box>
+        );
+      })}
+    </Box>
+  );
+};
 
 const Bookings = () => {
+  const navigate = useNavigate();
   const today = new Date().toISOString().split("T")[0];
   const [bookings, setBookings] = useState([]);
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
-  const [sort, setSort] = useState("");
+  const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
-  // edit
   const [editId, setEditId] = useState(null);
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editAddress, setEditAddress] = useState("");
   const [editLocationNote, setEditLocationNote] = useState("");
-  // popup
+  const [mapOpenId, setMapOpenId] = useState(null);
   const [openDelete, setOpenDelete] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
   const [cancelReason, setCancelReason] = useState("");
@@ -55,20 +236,8 @@ const Bookings = () => {
   const [rescheduleSlot, setRescheduleSlot] = useState("");
   const [rescheduleReason, setRescheduleReason] = useState("");
   const [slots, setSlots] = useState([]);
-  // spinner
   const [loading, setLoading] = useState(false);
-  // error msg
   const [error, setError] = useState("");
-
-  const itemsPerPage = 6;
-  const statusOptions = ["pending", "confirmed", "in_progress", "completed", "cancelled"];
-  const statusFlow = ["pending", "confirmed", "in_progress", "completed"];
-  const formatStatusLabel = (status) =>
-    (status || "pending")
-      .replace(/_/g, " ")
-      .replace(/\b\w/g, (char) => char.toUpperCase());
-  const getStatus = (status) => (status || "pending").toLowerCase();
-  const getStatusIndex = (status) => statusFlow.indexOf(getStatus(status));
 
   useEffect(() => {
     loadBookings();
@@ -78,11 +247,7 @@ const Bookings = () => {
     setPage(1);
   }, [filter, search, sort]);
 
-  // booking statistic dashboard
-  const totalCount = bookings.length;
-
-  const pendingCount = bookings.filter((b) => getStatus(b.status) === "pending").length;
-  const completedCount = bookings.filter((b) => getStatus(b.status) === "completed").length;
+  const countByStatus = (status) => bookings.filter((b) => getStatus(b.status) === status).length;
 
   const loadBookings = async () => {
     try {
@@ -90,8 +255,8 @@ const Bookings = () => {
       setError("");
       const data = await getBookings();
       setBookings(data);
-    } catch (error) {
-      console.log(error);
+    } catch (err) {
+      console.log(err);
       setError("Failed to load bookings");
     } finally {
       setLoading(false);
@@ -110,11 +275,7 @@ const Bookings = () => {
   };
 
   const filteredBookings = bookings
-    .filter((b) =>
-      filter === "all"
-        ? true
-        : getStatus(b.status) === filter,
-    )
+    .filter((b) => (filter === "all" ? true : getStatus(b.status) === filter))
     .filter((b) => {
       const q = search.trim().toLowerCase();
       if (!q) return true;
@@ -126,33 +287,16 @@ const Bookings = () => {
     });
 
   const finalBookings = [...filteredBookings].sort((a, b) => {
-    if (sort === "newest") {
-      return b._id.localeCompare(a._id);
-    }
-    if (sort === "oldest") {
-      return a._id.localeCompare(b._id);
-    }
-    if (sort === "nameASC") {
-      return a.userName.localeCompare(b.userName);
-    }
-    if (sort === "nameDSC") {
-      return b.userName.localeCompare(a.userName);
-    }
+    if (sort === "newest") return b._id.localeCompare(a._id);
+    if (sort === "oldest") return a._id.localeCompare(b._id);
+    if (sort === "nameASC") return (a.userName || "").localeCompare(b.userName || "");
+    if (sort === "nameDSC") return (b.userName || "").localeCompare(a.userName || "");
     return 0;
   });
 
-  // pagination
-  const lastIndex = page * itemsPerPage;
-  const firstIndex = lastIndex - itemsPerPage;
+  const totalPages = Math.ceil(finalBookings.length / ITEMS_PER_PAGE);
+  const paginatedBookings = finalBookings.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
 
-  const paginatedBookings = finalBookings.slice(firstIndex, lastIndex);
-  const totalPages = Math.ceil(finalBookings.length / itemsPerPage);
-
-  // const handleDelete = async (id) => {
-  //   await deleteBooking(id);
-  //   loadBookings();
-  // };
-  // edit
   const handleEdit = (b) => {
     setEditId(b._id);
     setEditName(b.userName);
@@ -160,26 +304,21 @@ const Bookings = () => {
     setEditAddress(b.location?.address || "");
     setEditLocationNote(b.location?.notes || "");
   };
-  // save
+
   const handleSave = async (id) => {
     try {
       await updateBookingDetails(id, editName, editPhone, {
         address: editAddress,
         notes: editLocationNote,
       });
-      toast.success("Bookings Updated");
+      toast.success("Booking updated");
       setEditId(null);
       loadBookings();
-    } catch (error) {
+    } catch {
       toast.error("Update failed");
     }
   };
-  // cancel
-  const handleCancel = async () => {
-    setEditId(null);
-  };
 
-  // popup
   const confirmDelete = async () => {
     try {
       await cancelBooking(deleteId, cancelReason);
@@ -189,9 +328,18 @@ const Bookings = () => {
       setCancelReason("");
       loadBookings();
       loadSlots();
-    } catch (error) {
-      toast.error(error?.response?.data?.message || "Failed to cancel booking");
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to cancel booking");
     }
+  };
+
+  const openRescheduleDialog = (b) => {
+    setRescheduleId(b._id);
+    setRescheduleDate(b.bookingDate || today);
+    setRescheduleSlot("");
+    setRescheduleReason("");
+    loadSlots(b.bookingDate || today);
+    setOpenReschedule(true);
   };
 
   const confirmReschedule = async () => {
@@ -213,619 +361,543 @@ const Bookings = () => {
       setRescheduleReason("");
       loadBookings();
       loadSlots(today);
-    } catch (error) {
-      toast.error(error?.response?.data?.message || "Failed to reschedule booking");
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to reschedule booking");
     }
   };
 
-  // skeleton
-  const skeletonCard = () => {
+  const filterChips = [
+    { value: "all", label: "All", count: bookings.length },
+    ...STATUS_OPTIONS.map((status) => ({
+      value: status,
+      label: formatStatusLabel(status),
+      count: countByStatus(status),
+    })),
+  ];
+
+  const renderEditForm = (b) => (
+    <Box>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+          gap: 1.5,
+        }}
+      >
+        <TextField size="small" label="Name" value={editName} onChange={(e) => setEditName(e.target.value)} />
+        <TextField size="small" label="Phone" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
+        <TextField
+          size="small"
+          label="House address"
+          value={editAddress}
+          onChange={(e) => setEditAddress(e.target.value)}
+          sx={{ gridColumn: { sm: "1 / -1" } }}
+        />
+        <TextField
+          size="small"
+          label="Location note"
+          value={editLocationNote}
+          onChange={(e) => setEditLocationNote(e.target.value)}
+          sx={{ gridColumn: { sm: "1 / -1" } }}
+        />
+      </Box>
+      <Box sx={{ display: "flex", gap: 1, mt: 2, justifyContent: "flex-end" }}>
+        <Button variant="text" onClick={() => setEditId(null)}>
+          Discard
+        </Button>
+        <Button variant="contained" onClick={() => handleSave(b._id)}>
+          Save changes
+        </Button>
+      </Box>
+    </Box>
+  );
+
+  const renderBookingCard = (b) => {
+    const status = getStatus(b.status);
+    const isClosed = status === "completed" || status === "cancelled";
+    const mapsUrl = buildMapsUrl(b.location);
+    const embedUrl = buildEmbeddedMapsUrl(b.location);
+    const coordinates = formatCoordinates(b.location);
+    const hasHistory = b.rescheduledFrom || b.rescheduleReason || b.cancelReason;
+
     return (
-      <Card sx={{ p: 2, borderRadius: 3 }}>
-        <Skeleton variant="text" height={30} />
-        <Skeleton variant="text" height={30} />
-        <Skeleton variant="text" height={20} />
-        <Skeleton variant="rectangular" height={40} sx={{ mt: 2 }} />
+      <Card
+        key={b._id}
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          borderRadius: 3,
+          border: "1px solid #e7e7e7",
+          boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
+          transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+          "&:hover": {
+            borderColor: "#b8d1fb",
+            boxShadow: "0 6px 18px rgba(0, 53, 128, 0.08)",
+          },
+        }}
+      >
+        <Box
+          sx={{
+            px: 2.5,
+            py: 2,
+            display: "flex",
+            alignItems: "flex-start",
+            justifyContent: "space-between",
+            gap: 2,
+            borderBottom: "1px solid #f0f0f0",
+          }}
+        >
+          <Box sx={{ minWidth: 0 }}>
+            <Typography sx={{ fontSize: 17, fontWeight: 800, color: "#003580", lineHeight: 1.3 }} noWrap>
+              {b.serviceTitle || "Service booking"}
+            </Typography>
+            <Typography sx={{ fontSize: 12.5, color: "#6b6b6b", mt: 0.25 }}>
+              Ref #{b._id.slice(-6).toUpperCase()}
+              {b.createdAt ? ` · Booked ${new Date(b.createdAt).toLocaleDateString()}` : ""}
+            </Typography>
+          </Box>
+          <StatusChip status={status} />
+        </Box>
+
+        <Box sx={{ px: 2.5, py: 2, flex: 1 }}>
+          {editId === b._id ? (
+            renderEditForm(b)
+          ) : (
+            <>
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+                  gap: 1.75,
+                }}
+              >
+                <DetailRow icon={PersonOutlineIcon} label="Customer" value={b.userName || "—"} />
+                <DetailRow icon={PhoneOutlinedIcon} label="Phone" value={b.Phone || "—"} />
+                <DetailRow icon={CalendarMonthOutlinedIcon} label="Date" value={formatDate(b.bookingDate)} />
+                <DetailRow icon={ScheduleIcon} label="Time slot" value={b.slot || "—"} />
+                <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+                  <DetailRow
+                    icon={PlaceOutlinedIcon}
+                    label="Address"
+                    value={
+                      <>
+                        {b.location?.address || "Not provided"}
+                        {coordinates && (
+                          <Typography component="span" sx={{ display: "block", fontSize: 12, color: "#6b6b6b", fontWeight: 500 }}>
+                            {coordinates}
+                          </Typography>
+                        )}
+                      </>
+                    }
+                  />
+                </Box>
+                {b.location?.notes && (
+                  <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+                    <DetailRow icon={NotesOutlinedIcon} label="Location note" value={b.location.notes} />
+                  </Box>
+                )}
+              </Box>
+
+              <Box sx={{ mt: 2.5 }}>
+                <StatusTracker status={status} />
+              </Box>
+
+              {hasHistory && (
+                <Box
+                  sx={{
+                    mt: 2,
+                    p: 1.5,
+                    borderRadius: 2,
+                    backgroundColor: "#fafafa",
+                    border: "1px solid #ededed",
+                  }}
+                >
+                  <Typography
+                    sx={{ fontSize: 11.5, fontWeight: 800, color: "#6b6b6b", letterSpacing: 0.4, textTransform: "uppercase", mb: 0.5 }}
+                  >
+                    History
+                  </Typography>
+                  {b.rescheduledFrom && (
+                    <Typography sx={{ fontSize: 13.5, color: "#333" }}>
+                      Rescheduled from {b.rescheduledFrom} to {b.bookingDate}, {b.slot}
+                    </Typography>
+                  )}
+                  {b.rescheduleReason && (
+                    <Typography sx={{ fontSize: 13.5, color: "#333" }}>
+                      Reschedule reason: {b.rescheduleReason}
+                    </Typography>
+                  )}
+                  {b.cancelReason && (
+                    <Typography sx={{ fontSize: 13.5, color: "#333" }}>
+                      Cancel reason: {b.cancelReason}
+                    </Typography>
+                  )}
+                  {b.cancelledBy && (
+                    <Typography sx={{ fontSize: 13.5, color: "#333" }}>
+                      Cancelled by: {formatStatusLabel(b.cancelledBy)}
+                    </Typography>
+                  )}
+                </Box>
+              )}
+
+              {embedUrl && (
+                <Collapse in={mapOpenId === b._id} unmountOnExit>
+                  <Box
+                    component="iframe"
+                    title={`Map for booking ${b._id}`}
+                    src={embedUrl}
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    sx={{
+                      mt: 2,
+                      display: "block",
+                      width: "100%",
+                      height: 220,
+                      border: "1px solid #e7e7e7",
+                      borderRadius: 2,
+                    }}
+                  />
+                </Collapse>
+              )}
+            </>
+          )}
+        </Box>
+
+        {editId !== b._id && (
+          <>
+            <Divider />
+            <Box
+              sx={{
+                px: 2,
+                py: 1.5,
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+                flexWrap: "wrap",
+              }}
+            >
+              <Button size="small" startIcon={<EditOutlinedIcon />} onClick={() => handleEdit(b)}>
+                Edit
+              </Button>
+              {embedUrl && (
+                <Button
+                  size="small"
+                  startIcon={<MapOutlinedIcon />}
+                  onClick={() => setMapOpenId(mapOpenId === b._id ? null : b._id)}
+                >
+                  {mapOpenId === b._id ? "Hide map" : "Show map"}
+                </Button>
+              )}
+              {mapsUrl && (
+                <Tooltip title="Open in Google Maps">
+                  <IconButton size="small" href={mapsUrl} target="_blank" rel="noreferrer" sx={{ color: "#006ce4" }}>
+                    <OpenInNewIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
+              <DirectionsButton
+                destination={b.location}
+                label="Directions"
+                sx={{ py: 0.25, px: 1.5, fontSize: 13 }}
+              />
+
+              <Box sx={{ flex: 1 }} />
+
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<EventRepeatIcon />}
+                disabled={isClosed}
+                onClick={() => openRescheduleDialog(b)}
+              >
+                Reschedule
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                color="error"
+                startIcon={<CloseIcon />}
+                disabled={isClosed}
+                onClick={() => {
+                  setDeleteId(b._id);
+                  setOpenDelete(true);
+                }}
+              >
+                Cancel
+              </Button>
+            </Box>
+          </>
+        )}
       </Card>
     );
   };
 
+  const cardGridSx = {
+    display: "grid",
+    gridTemplateColumns: { xs: "1fr", lg: "1fr 1fr" },
+    gap: 2.5,
+    alignItems: "start",
+  };
+
   return (
-      <PageWrapper
-        theme="earth"
-        maxWidth="xl"
-        containerSx={{ px: { xs: 2, md: 4 } }}
-      >
-        <AnimatedPage>
-          <BackButton sx={{ backgroundColor: "rgba(255,255,255,0.85)" }} />
-          <PageHero
-            eyebrow="Bookings"
-            title="Your bookings"
-            description="Search, filter, reschedule, or cancel service visits from one place."
-            tone="earth"
-            stats={[
-              { label: "Total", value: totalCount },
-              { label: "Pending", value: pendingCount },
-              { label: "Completed", value: completedCount },
-              { label: "Showing", value: finalBookings.length },
-            ]}
-          />
-          <Box
-            sx={{
-              p: { xs: 2.5, md: 3 },
-              mb: 3,
-              borderRadius: 4,
-              backgroundColor: "#ffffff",
-              border: "1px solid #e7e7e7",
-              boxShadow: "none",
-            }}
-          >
-            <Box
-              sx={{
-                display: "flex",
-                gap: 1.5,
-                alignItems: "center",
-                justifyContent: "flex-start",
-                mb: 2.5,
-                flexWrap: "wrap",
-              }}
-            >
+    <PageWrapper theme="earth" maxWidth="xl" containerSx={{ px: { xs: 2, md: 4 } }}>
+      <AnimatedPage>
+        <BackButton sx={{ position: "static", mb: 1.5, boxShadow: "none" }} />
+        <PageHero
+          eyebrow="Bookings"
+          title="Your bookings"
+          description="Search, filter, reschedule, or cancel service visits from one place."
+          tone="earth"
+          stats={[
+            { label: "Total", value: bookings.length },
+            { label: "Pending", value: countByStatus("pending") },
+            { label: "Completed", value: countByStatus("completed") },
+            { label: "Showing", value: finalBookings.length },
+          ]}
+        />
+
+        <Card
+          sx={{
+            p: { xs: 2, md: 2.5 },
+            mb: 3,
+            borderRadius: 3,
+            border: "1px solid #e7e7e7",
+            boxShadow: "none",
+          }}
+        >
+          <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
             <TextField
               size="small"
-              label="Search by name or phone"
+              placeholder="Search by customer, phone, or service"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              sx={{ minWidth: { xs: "100%", sm: 320 }, backgroundColor: "#fff" }}
-            />
-            <Button
-              onClick={loadBookings}
-              variant="contained"
-              sx={{
-                height: 40,
-                fontWeight: 700,
-                textTransform: "none",
-                borderRadius: 999,
-                background: "#006ce4",
-                "&:hover": { background: "linear-gradient(135deg, #10261f, #115e59)" },
+              sx={{ flex: "1 1 280px" }}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchIcon fontSize="small" sx={{ color: "#8a8a8a" }} />
+                    </InputAdornment>
+                  ),
+                },
               }}
+            />
+            <TextField
+              select
+              size="small"
+              label="Sort by"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              sx={{ width: { xs: "calc(100% - 52px)", sm: 180 } }}
             >
-              Refresh
-            </Button>
-            </Box>
+              {SORT_OPTIONS.map((option) => (
+                <MenuItem key={option.value} value={option.value}>
+                  {option.label}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Tooltip title="Refresh bookings">
+              <span>
+                <IconButton
+                  onClick={loadBookings}
+                  disabled={loading}
+                  sx={{ border: "1px solid #d4d4d4", borderRadius: 2, width: 40, height: 40 }}
+                >
+                  <RefreshIcon fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
+          </Box>
 
-          <Box
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 2 }}>
+            {filterChips.map((chip) => {
+              const active = filter === chip.value;
+              return (
+                <Chip
+                  key={chip.value}
+                  clickable
+                  onClick={() => setFilter(chip.value)}
+                  label={`${chip.label} (${chip.count})`}
+                  sx={{
+                    fontWeight: 600,
+                    fontSize: 13,
+                    color: active ? "#fff" : "#1a1a1a",
+                    backgroundColor: active ? "#006ce4" : "#fff",
+                    border: `1px solid ${active ? "#006ce4" : "#d4d4d4"}`,
+                    "&:hover": { backgroundColor: active ? "#0057b8" : "#f0f6ff" },
+                  }}
+                />
+              );
+            })}
+          </Box>
+        </Card>
+
+        {!loading && error && (
+          <Card
             sx={{
-              display: "flex",
-              justifyContent: "center",
-              gap: 1,
-              flexWrap: "wrap",
-              mb: 2,
+              p: 3,
+              borderRadius: 3,
+              border: `1px solid ${STATUS_STYLES.cancelled.border}`,
+              backgroundColor: STATUS_STYLES.cancelled.bg,
+              boxShadow: "none",
+              textAlign: "center",
             }}
           >
-            <Button
-              variant={filter === "all" ? "contained" : "outlined"}
-              onClick={() => setFilter("all")}
-              sx={{
-                textTransform: "none",
-                fontWeight: 600,
-                borderRadius: 999,
-                ...(filter === "all" && {
-                  background: "#006ce4",
-                  "&:hover": { background: "linear-gradient(135deg, #10261f, #115e59)" },
-                }),
-              }}
-            >
-              All
+            <Typography sx={{ fontWeight: 700, color: STATUS_STYLES.cancelled.color }}>{error}</Typography>
+            <Button sx={{ mt: 1 }} onClick={loadBookings}>
+              Try again
             </Button>
-            {statusOptions.map((status) => (
+          </Card>
+        )}
+
+        {loading && (
+          <Box sx={cardGridSx}>
+            {[1, 2, 3, 4].map((i) => (
+              <Card key={i} sx={{ p: 2.5, borderRadius: 3, border: "1px solid #e7e7e7", boxShadow: "none" }}>
+                <Skeleton variant="text" width="50%" height={28} />
+                <Skeleton variant="text" width="30%" height={18} />
+                <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.5, mt: 2 }}>
+                  {[1, 2, 3, 4].map((j) => (
+                    <Skeleton key={j} variant="rounded" height={40} />
+                  ))}
+                </Box>
+                <Skeleton variant="rounded" height={36} sx={{ mt: 2.5 }} />
+              </Card>
+            ))}
+          </Box>
+        )}
+
+        {!loading && !error && paginatedBookings.length === 0 && (
+          <Card
+            sx={{
+              py: 6,
+              px: 3,
+              borderRadius: 3,
+              border: "1px dashed #d4d4d4",
+              boxShadow: "none",
+              textAlign: "center",
+            }}
+          >
+            <EventBusyOutlinedIcon sx={{ fontSize: 44, color: "#9aa5b1" }} />
+            <Typography sx={{ mt: 1, fontSize: 18, fontWeight: 700, color: "#1a1a1a" }}>
+              {bookings.length === 0 ? "No bookings yet" : "No bookings match your filters"}
+            </Typography>
+            <Typography sx={{ mt: 0.5, color: "#6b6b6b", fontSize: 14 }}>
+              {bookings.length === 0
+                ? "Book a service and it will show up here."
+                : "Try a different search or status filter."}
+            </Typography>
+            {bookings.length === 0 ? (
+              <Button variant="contained" sx={{ mt: 2 }} onClick={() => navigate("/services")}>
+                Browse services
+              </Button>
+            ) : (
               <Button
-                key={status}
-                variant={filter === status ? "contained" : "outlined"}
-                onClick={() => setFilter(status)}
-                sx={{
-                  textTransform: "none",
-                  fontWeight: 600,
-                  borderRadius: 999,
-                  ...(filter === status && {
-                    background: "#006ce4",
-                    "&:hover": { background: "linear-gradient(135deg, #10261f, #115e59)" },
-                  }),
+                sx={{ mt: 2 }}
+                onClick={() => {
+                  setFilter("all");
+                  setSearch("");
                 }}
               >
-                {formatStatusLabel(status)}
+                Clear filters
               </Button>
-            ))}
-            </Box>
+            )}
+          </Card>
+        )}
 
-          <Box
-            sx={{
-              mt: 1,
-              display: "flex",
-              justifyContent: "center",
-              gap: 1,
-              flexWrap: "wrap",
-            }}
-          >
-            <Button onClick={() => setSort("newest")} sx={{ textTransform: "none", fontWeight: 600 }}>
-              Newest
+        {!loading && paginatedBookings.length > 0 && (
+          <>
+            <Box sx={cardGridSx}>{paginatedBookings.map(renderBookingCard)}</Box>
+            {totalPages > 1 && (
+              <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
+                <Pagination
+                  count={totalPages}
+                  page={page}
+                  onChange={(_e, value) => {
+                    setPage(value);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  color="primary"
+                  shape="rounded"
+                />
+              </Box>
+            )}
+          </>
+        )}
+
+        <Dialog open={openDelete} onClose={() => setOpenDelete(false)} fullWidth maxWidth="xs">
+          <DialogTitle sx={{ fontWeight: 800 }}>Cancel this booking?</DialogTitle>
+          <DialogContent>
+            <DialogContentText sx={{ mb: 2 }}>
+              The time slot will be released for other customers. This can't be undone.
+            </DialogContentText>
+            <TextField
+              fullWidth
+              size="small"
+              label="Reason (optional)"
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+            />
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setOpenDelete(false)}>Keep booking</Button>
+            <Button variant="contained" color="error" onClick={confirmDelete}>
+              Cancel booking
             </Button>
-            <Button onClick={() => setSort("oldest")} sx={{ textTransform: "none", fontWeight: 600 }}>
-              Oldest
-            </Button>
-            <Button onClick={() => setSort("nameASC")} sx={{ textTransform: "none", fontWeight: 600 }}>
-              Name ASC
-            </Button>
-            <Button onClick={() => setSort("nameDSC")} sx={{ textTransform: "none", fontWeight: 600 }}>
-              Name DSC
-            </Button>
-          </Box>
+          </DialogActions>
+        </Dialog>
 
-          <Box
-            sx={{
-              mt: 2,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 1,
-              flexWrap: "wrap",
-            }}
-          >
-            <Button disabled={page === 1} onClick={() => setPage(page - 1)}>
-              Prev
-            </Button>
-            <Typography sx={{ color: "#334e68", fontSize: 15 }}>
-              Page {page} of {totalPages || 1}
-            </Typography>
-            <Button
-              disabled={page === totalPages || totalPages === 0}
-              onClick={() => setPage(page + 1)}
-            >
-              Next
-            </Button>
-          </Box>
-          </Box>
-          {!loading && error && (
-            <Typography
-              align="center"
-              color="error"
-              sx={{ mt: 4, fontSize: 20, fontWeight: 600 }}
-            >
-              ⚠️ {error}
-            </Typography>
-          )}
-
-          {loading && (
-            <Grid container spacing={2.5}>
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <Grid item xs={12} key={i}>
-                  {skeletonCard()}
-                </Grid>
-              ))}
-            </Grid>
-          )}
-          {!loading &&
-            (paginatedBookings.length === 0 ? (
-              <Typography
-                align="center"
-                sx={{ gridColumn: "1/-1", mt: 5, fontSize: 24, color: "#334e68" }}
-              >
-                No bookings found
-              </Typography>
-            ) : (
-              <Grid container spacing={2.5}>
-                {paginatedBookings.map((b) => (
-                  <Grid item xs={12} key={b._id}>
-                    <Card
-                      sx={{
-                        height: "100%",
-                        p: 2,
-                        borderRadius: 4,
-                        background:
-                          "linear-gradient(180deg, rgba(255,255,255,0.84), rgba(239,246,255,0.92))",
-                        border: "1px solid rgba(14, 165, 233, 0.16)",
-                        boxShadow: "none",
-                        transition: "border-color 0.15s ease, transform 0.15s ease",
-                        "&:hover": {
-                          borderColor: "#006ce4",
-                          transform: "translateY(-2px)",
-                        },
-                      }}
-                    >
-                    <CardContent sx={{ textAlign: "left", p: "8px !important" }}>
-                      {editId === b._id ? (
-                        <>
-                          <TextField
-                            size="small"
-                            fullWidth
-                            label="Name"
-                            value={editName}
-                            onChange={(e) => setEditName(e.target.value)}
-                            sx={{ mb: 1 }}
-                          />
-
-                          <TextField
-                            size="small"
-                            fullWidth
-                            label="Phone"
-                            value={editPhone}
-                            onChange={(e) => setEditPhone(e.target.value)}
-                            sx={{ mb: 1 }}
-                          />
-                          <TextField
-                            size="small"
-                            fullWidth
-                            label="House address"
-                            value={editAddress}
-                            onChange={(e) => setEditAddress(e.target.value)}
-                            sx={{ mb: 1 }}
-                          />
-                          <TextField
-                            size="small"
-                            fullWidth
-                            label="Location note"
-                            value={editLocationNote}
-                            onChange={(e) => setEditLocationNote(e.target.value)}
-                          />
-                          <Box
-                            sx={{
-                              display: "flex",
-                              gap: 1,
-                              mt: 1.25,
-                            }}
-                          >
-                            <Button
-                              variant="contained"
-                              color="primary"
-                              onClick={() => handleSave(b._id)}
-                              sx={{ textTransform: "none" }}
-                            >
-                              Save
-                            </Button>
-
-                            <Button
-                              variant="outlined"
-                              color="secondary"
-                              onClick={handleCancel}
-                              sx={{ textTransform: "none" }}
-                            >
-                              Cancel
-                            </Button>
-                          </Box>
-                        </>
-                      ) : (
-                        <>
-                          <Typography
-                            variant="h6"
-                            sx={{ fontWeight: 700, color: "#0f172a", mb: 0.8, fontSize: 20 }}
-                          >
-                            👤 Name: {b.userName}
-                          </Typography>
-
-                          <Typography
-                            variant="body1"
-                            sx={{ color: "#1e293b", mb: 0.6, fontSize: 16 }}
-                          >
-                            📞 Phone: {b.Phone}
-                          </Typography>
-                          <Typography
-                            variant="body2"
-                            sx={{ color: "#475569", mb: 0.6, fontSize: 15 }}
-                          >
-                            📅 Date:{" "}
-                            {b.bookingDate
-                              ? new Date(`${b.bookingDate}T00:00:00`).toLocaleDateString()
-                              : "N/A"}
-                          </Typography>
-                          <Typography
-                            variant="body2"
-                            sx={{ color: "#475569", mb: 0.6, fontSize: 15 }}
-                          >
-                            🕒 Slot: {b.slot}
-                          </Typography>
-                          <Typography
-                            variant="body2"
-                            sx={{ color: "#475569", mb: 0.6, fontSize: 15 }}
-                          >
-                            📍 Address: {b.location?.address || "Not provided"}
-                          </Typography>
-                          {b.location?.notes ? (
-                            <Typography
-                              variant="body2"
-                              sx={{ color: "#475569", mb: 0.6, fontSize: 15 }}
-                            >
-                              🧭 Note: {b.location.notes}
-                            </Typography>
-                          ) : null}
-                          {formatCoordinates(b.location) ? (
-                            <Typography
-                              variant="body2"
-                              sx={{ color: "#475569", mb: 0.6, fontSize: 15 }}
-                            >
-                              🌐 Coordinates: {formatCoordinates(b.location)}
-                            </Typography>
-                          ) : null}
-
-                          <Typography
-                            variant="body2"
-                            sx={{ color: "#475569", mb: 1, fontSize: 15 }}
-                          >
-                            ⏰ Time:{" "}
-                            {b.createdAt
-                              ? new Date(b.createdAt).toLocaleTimeString()
-                              : "N/A"}
-                          </Typography>
-                          {(b.rescheduledFrom || b.rescheduleReason || b.cancelReason) && (
-                            <Box
-                              sx={{
-                                mt: 1,
-                                p: 1.2,
-                                borderRadius: 2,
-                                border: "1px dashed #cbd5e1",
-                                backgroundColor: "#f8fafc",
-                              }}
-                            >
-                              <Typography
-                                variant="caption"
-                                sx={{
-                                  color: "#1e3a8a",
-                                  fontWeight: 700,
-                                  textTransform: "uppercase",
-                                  letterSpacing: 0.3,
-                                }}
-                              >
-                                Booking History
-                              </Typography>
-                              {b.rescheduledFrom && (
-                                <Typography variant="body2" sx={{ color: "#475569", mt: 0.5 }}>
-                                  Rescheduled: {b.rescheduledFrom} → {b.bookingDate} {b.slot}
-                                </Typography>
-                              )}
-                              {b.rescheduleReason && (
-                                <Typography variant="body2" sx={{ color: "#475569", mt: 0.3 }}>
-                                  Reschedule Reason: {b.rescheduleReason}
-                                </Typography>
-                              )}
-                              {b.cancelReason && (
-                                <Typography variant="body2" sx={{ color: "#475569", mt: 0.3 }}>
-                                  Cancel Reason: {b.cancelReason}
-                                </Typography>
-                              )}
-                              {b.cancelledBy && (
-                                <Typography variant="body2" sx={{ color: "#475569", mt: 0.3 }}>
-                                  Cancelled By: {formatStatusLabel(b.cancelledBy)}
-                                </Typography>
-                              )}
-                            </Box>
-                          )}
-
-                          <Button
-                            variant="outlined"
-                            onClick={() => handleEdit(b)}
-                            sx={{ mt: 1, textTransform: "none", fontWeight: 600 }}
-                          >
-                            Edit
-                          </Button>
-                          {buildMapsUrl(b.location) ? (
-                            <Button
-                              variant="contained"
-                              href={buildMapsUrl(b.location)}
-                              target="_blank"
-                              rel="noreferrer"
-                              sx={{
-                                mt: 1,
-                                ml: 1,
-                                textTransform: "none",
-                                fontWeight: 600,
-                                backgroundColor: "#1d4ed8",
-                                "&:hover": { backgroundColor: "#1e40af" },
-                              }}
-                            >
-                              Open Map
-                            </Button>
-                          ) : null}
-                          <DirectionsButton
-                            destination={b.location}
-                            sx={{ mt: 1, ml: 1 }}
-                          />
-                          <MapPreviewCard
-                            title="Saved customer location"
-                            location={b.location}
-                            height={220}
-                            sx={{ maxWidth: 420 }}
-                          />
-                        </>
-                      )}
-
-                      <Typography
-                        variant="subtitle2"
-                        sx={{
-                          mt: 1.7,
-                          color: "#334155",
-                          fontWeight: 700,
-                          fontSize: 13,
-                          letterSpacing: 0.3,
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        Status: {formatStatusLabel(getStatus(b.status)).toUpperCase()}
-                      </Typography>
-                      <Box
-                        sx={{
-                          mt: 1,
-                          p: 1,
-                          borderRadius: 2,
-                          border: "1px solid #e2e8f0",
-                          backgroundColor: "#f8fafc",
-                        }}
-                      >
-                        {getStatus(b.status) === "cancelled" ? (
-                          <Typography
-                            sx={{
-                              color: "#b91c1c",
-                              fontWeight: 700,
-                              fontSize: 12,
-                              textTransform: "uppercase",
-                              letterSpacing: 0.3,
-                            }}
-                          >
-                            Booking Cancelled
-                          </Typography>
-                        ) : (
-                          <Box sx={{ display: "flex", alignItems: "center", gap: 0.8, flexWrap: "wrap" }}>
-                            {statusFlow.map((step, index) => {
-                              const active = index <= getStatusIndex(b.status);
-                              return (
-                                <Box key={step} sx={{ display: "flex", alignItems: "center", gap: 0.6 }}>
-                                  <Box
-                                    sx={{
-                                      px: 0.8,
-                                      py: 0.35,
-                                      borderRadius: 1.2,
-                                      fontSize: 11,
-                                      fontWeight: 700,
-                                      color: active ? "#ffffff" : "#64748b",
-                                      backgroundColor: active ? "#1e3a8a" : "#e2e8f0",
-                                      textTransform: "uppercase",
-                                    }}
-                                  >
-                                    {formatStatusLabel(step)}
-                                  </Box>
-                                  {index < statusFlow.length - 1 && (
-                                    <Box
-                                      sx={{
-                                        width: 14,
-                                        height: 2,
-                                        backgroundColor: active ? "#93c5fd" : "#cbd5e1",
-                                      }}
-                                    />
-                                  )}
-                                </Box>
-                              );
-                            })}
-                          </Box>
-                        )}
-                      </Box>
-
-                      <Box
-                        sx={{
-                          display: "flex",
-                          gap: 1,
-                          mt: 2,
-                          flexWrap: "wrap",
-                        }}
-                      >
-                        <Button
-                          variant="outlined"
-                          sx={{
-                            textTransform: "none",
-                            fontWeight: 700,
-                            borderRadius: 2,
-                          }}
-                          disabled={getStatus(b.status) === "completed" || getStatus(b.status) === "cancelled"}
-                              onClick={() => {
-                                setRescheduleId(b._id);
-                                setRescheduleDate(b.bookingDate || today);
-                                setRescheduleSlot("");
-                                setRescheduleReason("");
-                                loadSlots(b.bookingDate || today);
-                                setOpenReschedule(true);
-                              }}
-                        >
-                          Reschedule
-                        </Button>
-                        <Button
-                          variant="contained"
-                          color="error"
-                          startIcon={<DeleteIcon />}
-                          onClick={() => {
-                            setDeleteId(b._id);
-                            setOpenDelete(true);
-                          }}
-                          sx={{ textTransform: "none", borderRadius: 2 }}
-                        >
-                          Cancel
-                        </Button>
-                      </Box>
-                    </CardContent>
-                  </Card>
-                  </Grid>
-                ))}
-              </Grid>
-            ))}
-
-          <Dialog open={openDelete} onClose={() => setOpenDelete(false)}>
-            <DialogTitle>Confirm Cancel</DialogTitle>
-            <DialogContent>
-              <Typography sx={{ mb: 1 }}>
-                Are you sure you want to cancel this booking?
-              </Typography>
-              <TextField
-                fullWidth
-                size="small"
-                label="Reason (optional)"
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-              />
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={() => setOpenDelete(false)}>Cancel</Button>
-              <Button color="error" onClick={confirmDelete}>
-                Confirm Cancel
-              </Button>
-            </DialogActions>
-          </Dialog>
-
-          <Dialog open={openReschedule} onClose={() => setOpenReschedule(false)} fullWidth maxWidth="xs">
-            <DialogTitle>Reschedule Booking</DialogTitle>
-            <DialogContent>
+        <Dialog open={openReschedule} onClose={() => setOpenReschedule(false)} fullWidth maxWidth="xs">
+          <DialogTitle sx={{ fontWeight: 800 }}>Reschedule booking</DialogTitle>
+          <DialogContent>
             <TextField
               fullWidth
               size="small"
               type="date"
-              label="Booking date"
+              label="New date"
               value={rescheduleDate}
               onChange={(e) => {
                 setRescheduleDate(e.target.value);
                 setRescheduleSlot("");
                 loadSlots(e.target.value);
               }}
-              inputProps={{ min: today }}
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ htmlInput: { min: today }, inputLabel: { shrink: true } }}
               sx={{ mt: 1 }}
             />
             <TextField
               select
               fullWidth
               size="small"
-                label="Select slot"
-                value={rescheduleSlot}
-                onChange={(e) => setRescheduleSlot(e.target.value)}
-                sx={{ mt: 1 }}
-              >
-                {slots.map((slot) => (
-                  <MenuItem key={slot} value={slot}>
-                    {slot}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <TextField
-                fullWidth
-                size="small"
-                label="Reason (optional)"
-                value={rescheduleReason}
-                onChange={(e) => setRescheduleReason(e.target.value)}
-                sx={{ mt: 1.5 }}
-              />
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={() => setOpenReschedule(false)}>Close</Button>
-              <Button variant="contained" onClick={confirmReschedule}>
-                Confirm
-              </Button>
-            </DialogActions>
-          </Dialog>
-        </AnimatedPage>
-      </PageWrapper>
+              label="New time slot"
+              value={rescheduleSlot}
+              onChange={(e) => setRescheduleSlot(e.target.value)}
+              helperText={slots.length === 0 ? "No free slots on this date" : " "}
+              sx={{ mt: 2 }}
+            >
+              {slots.map((slot) => (
+                <MenuItem key={slot} value={slot}>
+                  {slot}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              fullWidth
+              size="small"
+              label="Reason (optional)"
+              value={rescheduleReason}
+              onChange={(e) => setRescheduleReason(e.target.value)}
+              sx={{ mt: 1 }}
+            />
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setOpenReschedule(false)}>Close</Button>
+            <Button variant="contained" onClick={confirmReschedule}>
+              Confirm
+            </Button>
+          </DialogActions>
+        </Dialog>
+      </AnimatedPage>
+    </PageWrapper>
   );
 };
 

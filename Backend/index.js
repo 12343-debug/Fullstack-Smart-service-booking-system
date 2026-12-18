@@ -212,7 +212,9 @@ app.post("/login", async (req, res) => {
 
 // Services
 app.get("/services", async (_req, res) => {
-  const data = await Service.find();
+  // Public catalog: let Vercel's CDN serve repeat visits instantly (admin edits show within a minute)
+  res.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+  const data = await Service.find().lean();
   res.json(data);
 });
 

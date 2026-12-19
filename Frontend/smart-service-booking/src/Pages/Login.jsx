@@ -79,7 +79,14 @@ const Login = () => {
             ? "Welcome back. Admin access is ready and your dashboard is available."
             : "Welcome back. Your account is ready and you can continue to services.",
           buttonLabel: isAdminAuth ? "Go To Dashboard" : "Go To Services",
-          redirectTo: isAdminAuth || normalizedRole === "admin" ? "/admin" : "/services",
+          redirectTo:
+            isAdminAuth || normalizedRole === "admin"
+              ? location.state?.from?.startsWith("/admin")
+                ? location.state.from
+                : "/admin"
+              : location.state?.from && !location.state.from.startsWith("/admin")
+                ? location.state.from
+                : "/services",
         },
         replace: true,
       });

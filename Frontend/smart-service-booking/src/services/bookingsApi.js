@@ -2,12 +2,7 @@ import api from "./api";
 
 const getAuthConfig = () => {
   const token = localStorage.getItem("token");
-
-  return {
-    headers: {
-      Authorization: token,
-    },
-  };
+  return token ? { headers: { Authorization: token } } : {};
 };
 
 export const createBooking = async (serviceTitle, userName, Phone, bookingDate, slot, location) => {
